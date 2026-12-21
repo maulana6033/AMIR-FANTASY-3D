@@ -11,6 +11,10 @@ jobs:
   build:
     runs-on: ubuntu-22.04
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Ambil kode game
         uses: actions/checkout@v4
@@ -21,13 +25,32 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Pasang Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install komponen Android
+      - name: Siapkan Android SDK
+        shell: bash
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          SDK="$ANDROID_HOME"
+          SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: SDK Manager tidak ditemukan."
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/tmp/licenses.log 2>&1 || true
+
+          if ! "$SDKMANAGER" --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "ndk;23.2.8568313" \
+            "cmake;3.10.2.4988404" >/tmp/sdk.log 2>&1; then
+            echo "ERROR PEMASANGAN ANDROID SDK:"
+            tail -n 25 /tmp/sdk.log
+            exit 1
+          fi
+
+          echo "Android SDK siap."
 
       - name: Unduh Godot 4.3
         run: |
@@ -78,7 +101,8 @@ jobs:
           EOF
 
       - name: Impor project
-        run: godot --headless --editor --path . --quit
+        run: |
+          godot --headless --editor --path . --quit
 
       - name: Build APK
         run: |
