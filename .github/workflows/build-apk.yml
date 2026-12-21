@@ -11,10 +11,6 @@ jobs:
   build:
     runs-on: ubuntu-22.04
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Ambil kode game
         uses: actions/checkout@v4
@@ -26,9 +22,12 @@ jobs:
           java-version: '17'
 
       - name: Pasang Android SDK
-        uses: android-actions/setup-android@v4
-          with:
-            packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+        uses: android-actions/setup-android@v3
+
+      - name: Install komponen Android
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Unduh Godot 4.3
         run: |
