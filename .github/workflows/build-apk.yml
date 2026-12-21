@@ -26,52 +26,47 @@ jobs:
           java-version: '17'
 
       - name: Siapkan Android SDK
-        shell: bash
         run: |
           SDK="$ANDROID_HOME"
           SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
-
           if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager tidak ditemukan"
+            echo "sdkmanager tidak ditemukan"
             exit 1
           fi
-
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
-
           "$SDKMANAGER" --sdk_root="$SDK" --install \
             "platform-tools" \
             "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "cmdline-tools;latest" \
-            "ndk;23.2.8568313" \
-            "cmake;3.10.2.4988404"
+            "build-tools;34.0.0"
 
-      - name: Atur lokasi SDK untuk Godot
-        run: |
-          mkdir -p ~/.config/godot
-          cat >> ~/.config/godot/editor_settings-4.3.tres <<EOF
-          export/android/android_sdk_path = "$ANDROID_HOME"
-          export/android/java_sdk_path = "$JAVA_HOME"
-          EOF
-
-      - name: Unduh Godot 4.3
+      - name: Siapkan Godot
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           chmod +x Godot_v4.3-stable_linux.x86_64
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
 
-      - name: Pasang template Godot
-        run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
           unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
           cp /tmp/godot-templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
+      - name: Atur Android SDK
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.3.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
       - name: Buat preset Android
         run: |
           cat > export_presets.cfg <<'EOF'
           [preset.0]
+
           name="Android"
           platform="Android"
           runnable=true
@@ -85,22 +80,57 @@ jobs:
           patches=PackedStringArray()
           encryption_include_filters=""
           encryption_exclude_filters=""
+          seed=0
           encrypt_pck=false
           encrypt_directory=false
           script_export_mode=2
 
           [preset.0.options]
+
           custom_template/debug=""
           custom_template/release=""
           gradle_build/use_gradle_build=false
+          gradle_build/gradle_build_directory=""
+          gradle_build/android_source_template=""
+          gradle_build/compress_native_libraries=false
+          gradle_build/export_format=0
+          gradle_build/min_sdk=""
+          gradle_build/target_sdk=""
+          gradle_build/custom_theme_attributes={}
+
           architectures/armeabi-v7a=true
           architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+
           version/code=1
           version/name="1.0"
+
           package/unique_name="com.amir.fantasy3d"
           package/name="AMIR FANTASY 3D"
-          package/signed=false
+          package/signed=true
+          package/app_category=2
+          package/retain_data_on_uninstall=false
+          package/exclude_from_recents=false
+
+          keystore/debug=""
+          keystore/debug_user=""
+          keystore/debug_password=""
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
+
+          screen/immersive_mode=true
+          screen/support_small=true
+          screen/support_normal=true
+          screen/support_large=true
+          screen/support_xlarge=true
           EOF
+
+      - name: Aktifkan kompresi tekstur Android
+        run: |
+          grep -q '^textures/vram_compression/import_etc2_astc=true' project.godot || \
+          sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' project.godot
 
       - name: Impor project
         run: |
@@ -109,7 +139,9 @@ jobs:
       - name: Build APK
         run: |
           mkdir -p build
-          godot --headless --verbose --path . --export-debug "Android" build/AMIR-FANTASY-3D.apk
+          godot --headless --path . --export-debug "Android" build/AMIR-FANTASY-3D.apk
+          test -s build/AMIR-FANTASY-3D.apk
+          ls -lh build/AMIR-FANTASY-3D.apk
 
       - name: Simpan APK
         uses: actions/upload-artifact@v4
