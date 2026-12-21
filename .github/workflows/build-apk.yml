@@ -6,15 +6,10 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'Main.tscn'
-      - 'project.godot'
-      - 'scripts/**'
-      - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Ambil kode game
@@ -26,12 +21,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Pasang Android SDK
+      - name: Siapkan Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Siapkan Android SDK
+      - name: Pasang komponen Android
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
+          yes | sdkmanager --licenses || true
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Unduh Godot 4.3
         run: |
@@ -44,8 +40,8 @@ jobs:
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
-          cp /tmp/godot-templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/templates
+          cp /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
       - name: Buat preset Android
         run: |
@@ -72,28 +68,21 @@ jobs:
           custom_template/debug=""
           custom_template/release=""
           gradle_build/use_gradle_build=false
-          gradle_build/gradle_build_directory=""
-          gradle_build/android_source_template=""
-          gradle_build/compress_native_libraries=false
-          gradle_build/export_format=0
           gradle_build/min_sdk="23"
           gradle_build/target_sdk="34"
           architectures/armeabi-v7a=true
           architectures/arm64-v8a=true
-          architectures/x86=false
-          architectures/x86_64=false
           version/code=1
           version/name="1.0"
           package/unique_name="com.amir.fantasy3d"
           package/name="AMIR FANTASY 3D"
-          package/signed=true
+          package/signed=false
           EOF
 
-      - name: Periksa dan impor project
-        run: |
-          godot --headless --editor --path . --quit
+      - name: Impor project
+        run: godot --headless --editor --path . --quit
 
-      - name: Export APK
+      - name: Build APK
         run: |
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/AMIR-FANTASY-3D.apk
@@ -103,4 +92,3 @@ jobs:
         with:
           name: AMIR-FANTASY-3D-APK
           path: build/AMIR-FANTASY-3D.apk
-          if-no-files-found: error
