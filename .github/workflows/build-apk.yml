@@ -32,25 +32,27 @@ jobs:
           SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: SDK Manager tidak ditemukan."
+            echo "ERROR: sdkmanager tidak ditemukan"
             exit 1
           fi
 
-          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/tmp/licenses.log 2>&1 || true
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
 
-          if ! "$SDKMANAGER" --sdk_root="$SDK" \
+          "$SDKMANAGER" --sdk_root="$SDK" --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
             "cmdline-tools;latest" \
             "ndk;23.2.8568313" \
-            "cmake;3.10.2.4988404" >/tmp/sdk.log 2>&1; then
-            echo "ERROR PEMASANGAN ANDROID SDK:"
-            tail -n 25 /tmp/sdk.log
-            exit 1
-          fi
+            "cmake;3.10.2.4988404"
 
-          echo "Android SDK siap."
+      - name: Atur lokasi SDK untuk Godot
+        run: |
+          mkdir -p ~/.config/godot
+          cat >> ~/.config/godot/editor_settings-4.3.tres <<EOF
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
 
       - name: Unduh Godot 4.3
         run: |
@@ -107,7 +109,7 @@ jobs:
       - name: Build APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/AMIR-FANTASY-3D.apk
+          godot --headless --verbose --path . --export-debug "Android" build/AMIR-FANTASY-3D.apk
 
       - name: Simpan APK
         uses: actions/upload-artifact@v4
